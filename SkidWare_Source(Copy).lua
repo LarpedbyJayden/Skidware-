@@ -1,4 +1,4 @@
-local cloneref = (typeof(cloneref) == "function" and cloneref) or function(o) return o end
+seelocal cloneref = (typeof(cloneref) == "function" and cloneref) or function(o) return o end
 local Players = cloneref(game:GetService("Players"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
 local RunService = cloneref(game:GetService("RunService"))
@@ -2241,3 +2241,125 @@ RunService.RenderStepped:Connect(function(dt)
 		updateEsp()
 	end
 end)
+-- ============================================================
+-- CONFIG SYSTEM
+-- ============================================================
+local HttpService = game:GetService("HttpService")
+local CONFIG_FOLDER = "SkidWare_Configs"
+local AUTOLOAD_FILE = CONFIG_FOLDER .. "/autoload.txt"
+
+if not isfolder(CONFIG_FOLDER) then
+    makefolder(CONFIG_FOLDER)
+end
+
+local function getConfigs()
+    local list = {}
+    for _, file in ipairs(listfiles(CONFIG_FOLDER)) do
+        local name = file:match("([^/\\]+)%.json$")
+        if name then table.insert(list, name) end
+    end
+    return list
+end
+
+local function saveConfig(name)
+    if not name or name == "" then return false end
+    local path = CONFIG_FOLDER .. "/" .. name .. ".json"
+    local success, encoded = pcall(function()
+        return HttpService:JSONEncode(cfg) -- 'cfg' is the table from the source
+    end)
+    if success then
+        writefile(path, encoded)
+        return true
+    end
+    return false
+end
+
+local function loadConfig(name)
+    local path = CONFIG_FOLDER .. "/" .. name .. ".json"
+    if isfile(path) then
+        local success, decoded = pcall(function()
+            return HttpService:JSONDecode(readfile(path))
+        end)
+        if success and type(decoded) == "table" then
+            for k, v in pairs(decoded) do
+                cfg[k] = v -- Applies settings to SkidWare
+            end
+            return true
+        end
+    end
+    return false
+end
+
+local function deleteConfig(name)
+    local path = CONFIG_FOLDER .. "/" .. name .. ".json"
+    if isfile(path) then
+        delfile(path)
+        return true
+    end
+    return false
+end
+
+-- Auto Load Logic
+if isfile(AUTOLOAD_FILE) then
+    local autoName = readfile(AUTOLOAD_FILE)
+    if autoName and autoName ~= "" then
+        loadConfig(autoName)
+    end
+end
+-- ============================================================
+-- CONFIG UI TAB (Change syntax to match SkidWare's UI library)
+-- ============================================================
+local ConfigTab = Window:CreateTab("Configs", 4483362458) -- Or Window:AddTab("Configs")
+
+local currentConfigName = "default"
+
+ConfigTab:CreateInput({
+    Name = "Config Name",
+    CurrentValue = currentConfigName,
+    PlaceholderText = "Enter config name...",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(text)
+        currentConfigName = text
+    end,
+})
+
+ConfigTab:CreateButton({
+    Name = "Save Config",
+    Callback = function()
+        if saveConfig(currentConfigName) then
+            -- Replace with the library's Notify function
+            print("Config Saved: " .. currentConfigName) 
+        end
+    end,
+})
+
+ConfigTab:CreateButton({
+    Name = "Load Config",
+    Callback = function()
+        if loadConfig(currentConfigName) then
+            print("Config Loaded: " .. currentConfigName)
+        end
+    end,
+})
+
+ConfigTab:CreateButton({
+    Name = "Delete Config",
+    Callback = function()
+        if deleteConfig(currentConfigName) then
+            print("Config Deleted: " .. currentConfigName)
+        end
+    end,
+})
+
+ConfigTab:CreateToggle({
+    Name = "Auto Load on Execute",
+    CurrentValue = isfile(AUTOLOAD_FILE),
+    Flag = "AutoLoadToggle",
+    Callback = function(state)
+        if state then
+            writefile(AUTOLOAD_FILE, currentConfigName)
+        else
+            if isfile(AUTOLOAD_FILE) then delfile(AUTOLOAD_FILE) end
+        end
+    end,
+})
