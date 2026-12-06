@@ -2241,3 +2241,145 @@ RunService.RenderStepped:Connect(function(dt)
 		updateEsp()
 	end
 end)
+function secApi:Input(text, defaultText, cb)
+	local val = defaultText or ""
+	local holder = create("Frame", {
+		Position = UDim2.fromOffset(0, addY(40)),
+		Size = UDim2.fromOffset(229, 40),
+		BackgroundColor3 = Theme.bg3,
+		Parent = parentHolder,
+	})
+	inset(holder)
+	bindTheme(holder, "BackgroundColor3", "bg3")
+
+	local lbl = create("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(7, 3),
+		Size = UDim2.fromOffset(215, 14),
+		Font = Enum.Font.GothamMedium,
+		Text = text,
+		TextColor3 = Theme.text2,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = holder,
+	})
+	bindTheme(lbl, "TextColor3", "text2")
+
+	local box = create("TextBox", {
+		Position = UDim2.fromOffset(7, 20),
+		Size = UDim2.fromOffset(215, 16),
+		BackgroundColor3 = Theme.bg4,
+		Font = Enum.Font.Code,
+		Text = val,
+		TextColor3 = Theme.text,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		PlaceholderText = "Enter name...",
+		ClearTextOnFocus = false,
+		Parent = holder,
+	})
+	inset(box)
+	bindTheme(box, "BackgroundColor3", "bg4")
+	bindTheme(box, "TextColor3", "text")
+
+	box.FocusLost:Connect(function()
+		if cb then cb(box.Text) end
+	end)
+	return box
+end
+-- ============================================================
+-- CONFIG SYSTEM
+-- ============================================================
+local CONFIG_FOLDER = "SkidWare_Configs"
+local AUTOLOAD_FILE = CONFIG_FOLDER .. "/autoload.txt"
+
+if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
+
+local function getConfigs()
+    local list = {"None"}
+    for _, file in ipairs(listfiles(CONFIG_FOLDER)) do
+        local name = file:match("([^/\\]+)%.json$")
+        if name then table.insert(list, name) end
+    end
+    return list
+end
+
+local function saveConfig(name)
+    if not name or name == "" then return false end
+    local success, encoded = pcall(function() return HttpService:JSONEncode(cfg) end)
+    if success then writefile(CONFIG_FOLDER .. "/" .. name .. ".json", encoded); return true end
+    return false
+end
+
+local function loadConfig(name)
+    local path = CONFIG_FOLDER .. "/" .. name .. ".json"
+    if isfile(path) then
+        local success, decoded = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
+        if success and type(decoded) == "table" then
+            for k, v in pairs(decoded) do cfg[k] = v end
+            return true
+        end
+    end
+    return false
+end
+
+local function deleteConfig(name)
+    local path = CONFIG_FOLDER .. "/" .. name .. ".json"
+    if isfile(path) then delfile(path); return true end
+    return false
+end
+
+-- Auto Load Logic (Runs immediately on execute)
+if isfile(AUTOLOAD_FILE) then
+    local autoName = readfile(AUTOLOAD_FILE)
+    if autoName and autoName ~= "" then loadConfig(autoName) end
+end
+
+-- ============================================================
+-- BUILD THE CONFIG TAB
+-- ============================================================
+local configTab = createTab("Configs")
+local configSec = configTab:Section("Config Manager", "Left")
+
+local currentConfigName = "default"
+
+local nameInput = configSec:Input("Config Name", currentConfigName, function(text)
+    currentConfigName = text
+end)
+
+local configList = getConfigs()
+local configSelector = configSec:Selector("Select Config", configList, 1, function(val)
+    currentConfigName = val
+    if nameInput then nameInput.Text = val end
+end)
+
+configSec:Button("Save Config", function()
+    if saveConfig(currentConfigName) then
+        configList = getConfigs()
+        configSelector.setOptions(configList, table.find(configList, currentConfigName) or 1)
+    end
+end)
+
+configSec:Button("Load Config", function()
+    if loadConfig(currentConfigName) then
+        -- Note: The cheat engine will read the new cfg values instantly, 
+        -- but the UI toggles won't visually update unless you manually hook them.
+    end
+end)
+
+configSec:Button("Delete Config", function()
+    if deleteConfig(currentConfigName) then
+        configList = getConfigs()
+        configSelector.setOptions(configList, 1)
+        currentConfigName = configList[1]
+        if nameInput then nameInput.Text = currentConfigName end
+    end
+end)
+
+local autoLoadToggle = configSec:Toggle("Auto Load on Execute", isfile(AUTOLOAD_FILE), function(state)
+    if state then
+        writefile(AUTOLOAD_FILE, currentConfigName)
+    else
+        if isfile(AUTOLOAD_FILE) then delfile(AUTOLOAD_FILE) end
+    end
+end)
